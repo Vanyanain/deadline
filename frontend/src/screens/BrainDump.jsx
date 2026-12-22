@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 
 const SUGGESTIONS = [
   "Submit the CS assignment by tomorrow 11pm",
@@ -26,6 +27,7 @@ export default function BrainDump() {
   const [result, setResult] = useState(null);
   const [err, setErr] = useState("");
   const nav = useNavigate();
+  const { user, promptSignIn } = useAuth();
 
   function toggleVoice() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -48,6 +50,7 @@ export default function BrainDump() {
 
   async function organize() {
     if (!text.trim()) return;
+    if (!user) { promptSignIn(); return; }
     setBusy(true);
     setErr("");
     setResult(null);

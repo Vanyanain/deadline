@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import KickstartModal from "../components/KickstartModal";
 
 const VERDICT = {
@@ -89,7 +90,9 @@ export default function RealityCheck() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [kickstart, setKickstart] = useState(null); // { task, kind }
-  const onKickstart = (task, kind) => setKickstart({ task, kind });
+  const { user, promptSignIn } = useAuth();
+  const onKickstart = (task, kind) =>
+    user ? setKickstart({ task, kind }) : promptSignIn();
 
   const run = useCallback(() => {
     setLoading(true);

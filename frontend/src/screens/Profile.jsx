@@ -67,7 +67,7 @@ function Toggle({ checked, onChange }) {
 }
 
 export default function Profile() {
-  const { user, logout, patchUser } = useAuth();
+  const { user, logout, patchUser, promptSignIn } = useAuth();
   const navigate = useNavigate();
 
   const [tasks, setTasks] = useState([]);
@@ -99,10 +99,11 @@ export default function Profile() {
 
   async function saveName() {
     const name = nameDraft.trim();
-    if (!name || name === user.name) {
+    if (!name || name === user?.name) {
       setEditingName(false);
       return;
     }
+    if (!user) { setEditingName(false); promptSignIn(); return; }
     setSaving(true);
     try {
       const { user: updated } = await api.updateProfile({ name });
@@ -117,6 +118,7 @@ export default function Profile() {
   }
 
   async function toggleSetting(key, value) {
+    if (!user) { promptSignIn(); return; }
     const next = { ...settings, [key]: value };
     patchUser({ settings: next }); // optimistic
     try {
@@ -136,6 +138,7 @@ export default function Profile() {
     const file = e.target.files?.[0];
     e.target.value = ""; // allow re-selecting the same file
     if (!file) return;
+    if (!user) { promptSignIn(); return; }
     if (!file.type.startsWith("image/")) {
       flash("Please choose an image file");
       return;
@@ -154,6 +157,7 @@ export default function Profile() {
   }
 
   async function removePhoto() {
+    if (!user) { promptSignIn(); return; }
     setUploadingPhoto(true);
     try {
       const { user: updated } = await api.updateProfile({ avatar_url: "" });
@@ -245,7 +249,7 @@ export default function Profile() {
               )}
             </div>
             <button
-              onClick={() => fileRef.current?.click()}
+              onClick={() => (user ? fileRef.current?.click() : promptSignIn())}
               disabled={uploadingPhoto}
               title="Change photo"
               className="absolute bottom-0 right-0 w-9 h-9 rounded-full bg-primary text-on-primary-fixed flex items-center justify-center shadow-lg hover:scale-110 active:scale-95 transition-transform border-2 border-surface disabled:opacity-50"
@@ -305,6 +309,7 @@ export default function Profile() {
           </button>
           <button
             onClick={() => {
+              if (!user) return promptSignIn();
               setNameDraft(user?.name || "");
               setEditingName(true);
             }}
@@ -313,13 +318,23 @@ export default function Profile() {
           >
             Edit Profile
           </button>
-          <button
-            onClick={handleLogout}
-            className="px-6 py-2 bg-error/15 text-error border border-error/30 rounded-xl font-label-md text-label-md hover:bg-error/25 transition-all active:scale-95 flex items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-base">logout</span>
-            Sign Out
-          </button>
+          {user ? (
+            <button
+              onClick={handleLogout}
+              className="px-6 py-2 bg-error/15 text-error border border-error/30 rounded-xl font-label-md text-label-md hover:bg-error/25 transition-all active:scale-95 flex items-center gap-2"
+            >
+              <span className="material-symbols-outlined text-base">logout</span>
+              Sign Out
+            </button>
+          ) : (
+            <button
+              onClick={() => navigate("/login")}
+              className="px-6 py-2 bg-primary text-on-primary-fixed rounded-xl font-label-md text-label-md hover:bg-primary/90 transition-all active:scale-95 flex items-center gap-2"
+            >
+              <span className="material-symbols-outlined text-base">login</span>
+              Sign In
+            </button>
+          )}
         </div>
       </header>
 

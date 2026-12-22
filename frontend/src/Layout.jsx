@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, Link } from "react-router-dom";
 import { useAuth } from "./auth";
 import { useCosmos } from "./cosmos";
 import { useTheme } from "./theme";
@@ -112,30 +112,45 @@ export default function Layout() {
             <ThemeToggle />
           </div>
         </div>
-        <NavLink
-          to="/profile"
-          className={({ isActive }) =>
-            `pt-unit-md mt-unit-sm border-t border-outline-variant/30 flex items-center gap-unit-md px-unit-md rounded-xl transition-colors ${
-              isActive ? "text-primary" : "hover:bg-surface-container-high"
-            }`
-          }
-        >
-          <div className="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center text-on-primary-container font-bold text-xs overflow-hidden shrink-0">
-            {user?.avatar_url ? (
-              <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
-            ) : (
-              initial
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-bold text-on-surface truncate">
-              {user?.name || "Account"}
+        {user ? (
+          <NavLink
+            to="/profile"
+            className={({ isActive }) =>
+              `pt-unit-md mt-unit-sm border-t border-outline-variant/30 flex items-center gap-unit-md px-unit-md rounded-xl transition-colors ${
+                isActive ? "text-primary" : "hover:bg-surface-container-high"
+              }`
+            }
+          >
+            <div className="w-9 h-9 rounded-full bg-primary-container flex items-center justify-center text-on-primary-container font-bold text-xs overflow-hidden shrink-0">
+              {user?.avatar_url ? (
+                <img src={user.avatar_url} alt="" className="w-full h-full object-cover" />
+              ) : (
+                initial
+              )}
             </div>
-            <div className="text-[10px] text-on-surface-variant truncate">
-              {user?.email || "View profile"}
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-on-surface truncate">
+                {user?.name || "Account"}
+              </div>
+              <div className="text-[10px] text-on-surface-variant truncate">
+                {user?.email || "View profile"}
+              </div>
             </div>
+          </NavLink>
+        ) : (
+          <div className="pt-unit-md mt-unit-sm border-t border-outline-variant/30">
+            <div className="text-[10px] text-on-surface-variant mb-unit-sm px-unit-md">
+              Preview mode — sign in to save your work.
+            </div>
+            <Link
+              to="/login"
+              className="flex items-center justify-center gap-2 bg-primary text-on-primary-fixed font-bold px-unit-md py-unit-sm rounded-xl hover:scale-[1.02] active:scale-95 transition-transform"
+            >
+              <span className="material-symbols-outlined text-base">login</span>
+              Sign in
+            </Link>
           </div>
-        </NavLink>
+        )}
       </aside>
 
       {/* Desktop: floating button to bring the sidebar back when hidden */}

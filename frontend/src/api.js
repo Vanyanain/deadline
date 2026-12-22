@@ -1,3 +1,5 @@
+import { demoTasks, demoSuggest, demoHabits, demoRealityCheck } from "./demo";
+
 // In dev, Vite proxies /api/* → localhost:8080, so we use relative URLs.
 // In production, set VITE_API_URL to the deployed backend URL.
 const API = import.meta.env.VITE_API_URL || "";
@@ -14,6 +16,21 @@ export const tokenStore = {
 let onUnauthorized = () => {};
 export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn;
+}
+
+// Called when a signed-out visitor tries to perform a write/action — the app
+// shows a "sign in to continue" prompt instead of calling the backend.
+let onAuthRequired = () => {};
+export function setAuthRequiredHandler(fn) {
+  onAuthRequired = fn;
+}
+
+// Preview mode: no token = a guest browsing. Reads return demo data so the app
+// looks alive; writes are blocked and trigger the sign-in prompt.
+const isGuest = () => !tokenStore.get();
+function guestBlock() {
+  onAuthRequired();
+  return Promise.reject(Object.assign(new Error("AUTH_REQUIRED"), { authRequired: true }));
 }
 
 async function req(path, opts = {}) {
@@ -81,40 +98,52 @@ export const api = {
   authConfig: () => req("/api/auth/config"),
   me: () => req("/api/auth/me"),
   updateProfile: (updates) =>
-    req("/api/auth/profile", { method: "PATCH", body: JSON.stringify(updates) }),
+    isGuest() ? guestBlock()
+      : req("/api/auth/profile", { method: "PATCH", body: JSON.stringify(updates) }),
 
   // ---- brain-dump / tasks ----
+  // Reads: guests get demo data (so the app looks alive in preview mode).
+  // Writes/actions: guests are blocked and prompted to sign in.
   braindump: (text) =>
-    req("/api/braindump", { method: "POST", body: JSON.stringify({ text }) }),
+    isGuest() ? guestBlock()
+      : req("/api/braindump", { method: "POST", body: JSON.stringify({ text }) }),
 
-  tasks: () => req("/api/tasks"),
+  tasks: () => (isGuest() ? Promise.resolve({ tasks: demoTasks() }) : req("/api/tasks")),
   createTask: (data) =>
-    req("/api/tasks", { method: "POST", body: JSON.stringify(data) }),
+    isGuest() ? guestBlock()
+      : req("/api/tasks", { method: "POST", body: JSON.stringify(data) }),
   updateTask: (id, updates) =>
-    req(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify(updates) }),
-  deleteTask: (id) => req(`/api/tasks/${id}`, { method: "DELETE" }),
+    isGuest() ? guestBlock()
+      : req(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify(updates) }),
+  deleteTask: (id) => (isGuest() ? guestBlock() : req(`/api/tasks/${id}`, { method: "DELETE" })),
   kickstart: (id, kind, fresh = false) =>
-    req(`/api/tasks/${id}/kickstart`, { method: "POST", body: JSON.stringify({ kind, fresh }) }),
-  whyNow: (id) => req(`/api/tasks/${id}/why`),
+    isGuest() ? guestBlock()
+      : req(`/api/tasks/${id}/kickstart`, { method: "POST", body: JSON.stringify({ kind, fresh }) }),
+  whyNow: (id) => (isGuest() ? guestBlock() : req(`/api/tasks/${id}/why`)),
   unblock: (id, block) =>
-    req(`/api/tasks/${id}/unblock`, { method: "POST", body: JSON.stringify({ block }) }),
-  realityCheck: () => req("/api/reality-check"),
+    isGuest() ? guestBlock()
+      : req(`/api/tasks/${id}/unblock`, { method: "POST", body: JSON.stringify({ block }) }),
+  realityCheck: () => (isGuest() ? Promise.resolve(demoRealityCheck()) : req("/api/reality-check")),
 
-  approvals: () => req("/api/approvals"),
+  approvals: () => (isGuest() ? Promise.resolve({ approvals: [] }) : req("/api/approvals")),
   resolve: (id, decision) =>
-    req(`/api/approvals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
+    isGuest() ? guestBlock()
+      : req(`/api/approvals/${id}`, { method: "POST", body: JSON.stringify({ decision }) }),
 
   chat: (message, history = []) =>
-    req("/api/chat", { method: "POST", body: JSON.stringify({ message, history }) }),
+    isGuest() ? guestBlock()
+      : req("/api/chat", { method: "POST", body: JSON.stringify({ message, history }) }),
 
-  suggest: () => req("/api/suggest"),
+  suggest: () => (isGuest() ? Promise.resolve(demoSuggest()) : req("/api/suggest")),
 
-  habits: () => req("/api/habits"),
+  habits: () => (isGuest() ? Promise.resolve({ habits: demoHabits() }) : req("/api/habits")),
   createHabit: (data) =>
-    req("/api/habits", { method: "POST", body: JSON.stringify(data) }),
+    isGuest() ? guestBlock()
+      : req("/api/habits", { method: "POST", body: JSON.stringify(data) }),
   checkHabit: (id, date) =>
-    req(`/api/habits/${id}/check`, { method: "POST", body: JSON.stringify({ date }) }),
-  deleteHabit: (id) => req(`/api/habits/${id}`, { method: "DELETE" }),
+    isGuest() ? guestBlock()
+      : req(`/api/habits/${id}/check`, { method: "POST", body: JSON.stringify({ date }) }),
+  deleteHabit: (id) => (isGuest() ? guestBlock() : req(`/api/habits/${id}`, { method: "DELETE" })),
 
-  tick: () => req("/tick", { method: "POST" }),
+  tick: () => (isGuest() ? guestBlock() : req("/tick", { method: "POST" })),
 };

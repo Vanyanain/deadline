@@ -1,6 +1,7 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
 import CosmosBackground from "./components/CosmosBackground";
+import SignInPrompt from "./components/SignInPrompt";
 import Layout from "./Layout";
 import Login from "./screens/Login";
 import Today from "./screens/Today";
@@ -20,11 +21,12 @@ function FullScreenLoader() {
   );
 }
 
-function RequireAuth({ children }) {
-  const { user, loading } = useAuth();
-  const location = useLocation();
+// Preview mode: signed-out visitors may browse the app. Any action that would
+// save data triggers a sign-in prompt (see api.js + SignInPrompt) rather than a
+// hard redirect — so sign-in is required AFTER using features, not before.
+function AppFrame({ children }) {
+  const { loading } = useAuth();
   if (loading) return <FullScreenLoader />;
-  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
   return children;
 }
 
@@ -33,13 +35,14 @@ export default function App() {
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <CosmosBackground />
+        <SignInPrompt />
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route
             element={
-              <RequireAuth>
+              <AppFrame>
                 <Layout />
-              </RequireAuth>
+              </AppFrame>
             }
           >
             <Route index element={<Today />} />

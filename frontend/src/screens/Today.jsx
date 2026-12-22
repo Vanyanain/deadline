@@ -198,7 +198,9 @@ function StatCard({ icon, label, value, tone, delay, onClick, active }) {
 }
 
 export default function Today() {
-  const { user } = useAuth();
+  const { user, promptSignIn } = useAuth();
+  const openKickstart = (t) => (user ? setKickstartTask(t) : promptSignIn());
+  const openUnblock = (t) => (user ? setUnblockTask(t) : promptSignIn());
   const [tasks, setTasks] = useState([]);
   const [err, setErr] = useState("");
   const [editTask, setEditTask] = useState(null);
@@ -219,6 +221,7 @@ export default function Today() {
   }, [loadTasks]);
 
   async function toggleDone(t) {
+    if (!user) { promptSignIn(); return; }
     const next = t.status === "done" ? "todo" : "done";
     setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, status: next } : x)));
     try {
@@ -229,6 +232,7 @@ export default function Today() {
   }
 
   async function deleteTask(id) {
+    if (!user) { promptSignIn(); return; }
     setTasks((ts) => ts.filter((x) => x.id !== id));
     try {
       await api.deleteTask(id);
@@ -238,6 +242,7 @@ export default function Today() {
   }
 
   async function saveEdit(updates) {
+    if (!user) { setEditTask(null); promptSignIn(); return; }
     setEditTask(null);
     try {
       await api.updateTask(editTask.id, updates);
@@ -252,6 +257,7 @@ export default function Today() {
       setWhy(null);
       return;
     }
+    if (!user) { promptSignIn(); return; }
     setWhyLoading(true);
     try {
       const r = await api.whyNow(task.id);
@@ -442,7 +448,7 @@ export default function Today() {
             {/* Action CTAs — the "do it with you" differentiator */}
             <div className="flex flex-wrap items-center gap-2 mt-5">
               <button
-                onClick={() => setKickstartTask(hero)}
+                onClick={() => openKickstart(hero)}
                 className="bg-primary text-on-primary-fixed font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:scale-102 active:scale-95 transition-transform shadow-lg shadow-primary/20"
               >
                 <span className="material-symbols-outlined text-base">bolt</span>
@@ -459,7 +465,7 @@ export default function Today() {
                 {why ? "Hide" : "Why now?"}
               </button>
               <button
-                onClick={() => setUnblockTask(hero)}
+                onClick={() => openUnblock(hero)}
                 className="px-4 py-2.5 rounded-xl text-on-surface-variant border border-outline-variant/50 hover:bg-surface-container-high hover:text-on-surface font-bold flex items-center gap-2 transition-colors"
               >
                 <span className="material-symbols-outlined text-base">lock_open</span>
@@ -531,14 +537,14 @@ export default function Today() {
                 {PRI_LABEL[t.priority] || "P3"}
               </span>
               <button
-                onClick={() => setKickstartTask(t)}
+                onClick={() => openKickstart(t)}
                 className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center text-primary hover:bg-primary/10 transition-all"
                 title="Kickstart — draft this for me"
               >
                 <span className="material-symbols-outlined text-sm">bolt</span>
               </button>
               <button
-                onClick={() => setUnblockTask(t)}
+                onClick={() => openUnblock(t)}
                 className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-all"
                 title="I'm stuck — unblock me"
               >

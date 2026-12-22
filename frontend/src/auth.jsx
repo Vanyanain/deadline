@@ -1,15 +1,21 @@
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { api, tokenStore, setUnauthorizedHandler } from "./api";
+import { api, tokenStore, setUnauthorizedHandler, setAuthRequiredHandler } from "./api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Signed-out visitors can browse in preview mode; this opens when they try to
+  // act (api.js fires it via setAuthRequiredHandler on any guest write).
+  const [signInPrompt, setSignInPrompt] = useState(false);
+  const promptSignIn = useCallback(() => setSignInPrompt(true), []);
+  const closeSignInPrompt = useCallback(() => setSignInPrompt(false), []);
 
   // Boot: if we have a token, resolve the current user.
   useEffect(() => {
     setUnauthorizedHandler(() => setUser(null));
+    setAuthRequiredHandler(() => setSignInPrompt(true));
     const token = tokenStore.get();
     if (!token) {
       setLoading(false);
@@ -65,9 +71,24 @@ export function AuthProvider({ children }) {
     setUser((u) => (u ? { ...u, ...updates } : u));
   }, []);
 
+  // Gate an action behind auth: runs fn if signed in, else opens the prompt.
+  // Guards clean UX at the trigger (api.js is the backstop for anything missed).
+  const requireAuth = useCallback(
+    (fn) => (...args) => {
+      if (user) return fn?.(...args);
+      setSignInPrompt(true);
+      return undefined;
+    },
+    [user]
+  );
+
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, loginWithGoogle, loginWithGoogleToken, logout, patchUser }}
+      value={{
+        user, loading, login, register, loginWithGoogle, loginWithGoogleToken,
+        logout, patchUser, requireAuth,
+        signInPrompt, promptSignIn, closeSignInPrompt,
+      }}
     >
       {children}
     </AuthContext.Provider>

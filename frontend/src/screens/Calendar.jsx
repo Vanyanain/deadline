@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 
 const CAT_COLOR = {
   academic: "#7c7ff0", work: "#6366f1", finance: "#e08a1e",
@@ -211,6 +212,8 @@ export default function Calendar() {
   const [monthOffset, setMonthOffset] = useState(0);
   const [selected, setSelected] = useState(null);
   const [addDate, setAddDate] = useState(null); // day clicked to add a task
+  const { user, promptSignIn } = useAuth();
+  const openAdd = (day) => (user ? setAddDate(day) : promptSignIn());
 
   const loadTasks = () =>
     api.tasks().then(({ tasks }) => setTasks(tasks || [])).catch(() => {});
@@ -316,7 +319,7 @@ export default function Calendar() {
               {/* Tasks for this day — click empty space to add */}
               <div
                 className="p-1.5 space-y-1 min-h-[80px] cursor-pointer group"
-                onClick={() => setAddDate(day)}
+                onClick={() => openAdd(day)}
                 title="Click to add a task"
               >
                 {dayTasks.map((t) => (
@@ -371,7 +374,7 @@ export default function Calendar() {
               return (
                 <div
                   key={i}
-                  onClick={() => setAddDate(day)}
+                  onClick={() => openAdd(day)}
                   title="Click to add a task"
                   className={`min-h-[88px] rounded-lg border p-1.5 flex flex-col transition-colors cursor-pointer group hover:border-primary/40 ${
                     isT

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../auth";
 
 // Local-time YYYY-MM-DD (NOT UTC) so "today" matches the user's actual day.
 function localDate(d = new Date()) {
@@ -50,6 +51,7 @@ export default function Habits() {
   const [newColor, setNewColor] = useState("#c0c1ff");
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const { user, promptSignIn } = useAuth();
 
   const todayStr = localDate();
 
@@ -67,6 +69,7 @@ export default function Habits() {
   useEffect(() => { loadHabits(); }, []);
 
   async function checkHabit(id) {
+    if (!user) { promptSignIn(); return; }
     try {
       const { habit } = await api.checkHabit(id, todayStr);
       setHabits((hs) => hs.map((h) => (h.id === id ? { ...h, ...habit } : h)));
@@ -76,11 +79,13 @@ export default function Habits() {
   }
 
   async function deleteHabit(id) {
+    if (!user) { promptSignIn(); return; }
     setHabits((hs) => hs.filter((h) => h.id !== id));
     try { await api.deleteHabit(id); } catch {}
   }
 
   async function addHabit(preset = null) {
+    if (!user) { promptSignIn(); return; }
     const name = preset ? preset.name : newName.trim();
     if (!name) return;
     const icon = preset ? preset.icon : newIcon;

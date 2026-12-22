@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import Markdown from "../components/Markdown";
 
 const QUICK_PROMPTS = [
@@ -70,6 +71,7 @@ export default function AICoach() {
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
   const recogRef = useRef(null);
+  const { user, promptSignIn } = useAuth();
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -139,6 +141,7 @@ export default function AICoach() {
   async function send(text) {
     const msg = (text || input).trim();
     if (!msg || busy) return;
+    if (!user) { promptSignIn(); return; }
     setInput("");
 
     const userMsg = { role: "user", content: msg };

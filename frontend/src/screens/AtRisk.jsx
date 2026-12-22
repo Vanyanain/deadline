@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import Markdown from "../components/Markdown";
 
 const INTENT_COPY = {
@@ -24,6 +25,7 @@ export default function AtRisk() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [expanded, setExpanded] = useState({});
+  const { user, promptSignIn } = useAuth();
 
   async function load() {
     try {
@@ -37,6 +39,7 @@ export default function AtRisk() {
   useEffect(() => { load(); }, []);
 
   async function runTick() {
+    if (!user) { promptSignIn(); return; }
     setBusy(true);
     setStatus("Agent scanning your plan for slippage…");
     try {
@@ -56,6 +59,7 @@ export default function AtRisk() {
   }
 
   async function resolve(id, decision) {
+    if (!user) { promptSignIn(); return; }
     await api.resolve(id, decision);
     setApprovals((prev) => prev.filter((a) => a.id !== id));
     setStatus(decision === "approved" ? "Action approved and sent!" : "Action dismissed.");

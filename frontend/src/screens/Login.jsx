@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { api } from "../api";
 import ThemeToggle from "../components/ThemeToggle";
@@ -16,9 +16,13 @@ const SECURITY_QUESTIONS = [
 export default function Login() {
   const { login, register, loginWithGoogleToken } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const tokenClient = useRef(null);
 
-  const [mode, setMode] = useState("signin"); // "signin" | "signup" | "recover"
+  // Honor the intent passed from the preview-mode sign-in prompt ("signup"/"signin").
+  const [mode, setMode] = useState(
+    location.state?.mode === "signup" ? "signup" : "signin"
+  ); // "signin" | "signup" | "recover"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

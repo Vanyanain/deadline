@@ -15,9 +15,18 @@ const SUGGESTIONS = [
 ];
 
 const CAT_COLOR = {
-  academic: "#7c7ff0", work: "#6366f1", finance: "#e08a1e",
-  health: "#3aa676", personal: "#e8773a", admin: "#8b8b9c",
+  academic: "#8b8ff2", work: "#7c7ff0", finance: "#e0a94e",
+  health: "#5bbe93", personal: "#ef8f6b", admin: "#9a95c0",
 };
+
+// Capture routing — show where each parsed line was filed, SoftHour-style.
+function routeOf(t) {
+  const s = `${t.title} ${t.notes || ""}`.toLowerCase();
+  if (/\b(daily|every day|each day|everyday|every morning|every night|routine|habit|practice|workout|meditate|journal)\b/.test(s))
+    return { label: "Habit", icon: "target" };
+  if (t.deadline) return { label: "Calendar", icon: "calendar_month" };
+  return { label: "Task", icon: "check_circle" };
+}
 
 export default function BrainDump() {
   const [text, setText] = useState("");
@@ -77,9 +86,11 @@ export default function BrainDump() {
 
           <div className="bg-surface-container-low border border-outline-variant/40 rounded-2xl p-unit-lg space-y-unit-sm">
             <h2 className="text-label-md uppercase tracking-widest text-on-surface-variant font-bold mb-unit-md">
-              Extracted & prioritized ({activeTasks.length} tasks)
+              Filed into the right place ({activeTasks.length} items)
             </h2>
-            {activeTasks.map((t) => (
+            {activeTasks.map((t) => {
+              const route = routeOf(t);
+              return (
               <div
                 key={t.id}
                 className="flex items-center gap-3 py-unit-sm border-b border-outline-variant/20 last:border-0"
@@ -88,11 +99,15 @@ export default function BrainDump() {
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ background: CAT_COLOR[t.category] || "#c0c1ff" }}
                 />
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <span className="text-on-surface font-medium">{t.title}</span>
                   {t.notes && <span className="text-on-surface-variant text-label-md ml-2">· {t.notes}</span>}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-tertiary/15 text-tertiary whitespace-nowrap">
+                    <span className="material-symbols-outlined text-[13px]">{route.icon}</span>
+                    {route.label}
+                  </span>
                   <span className="text-label-md text-primary font-bold">P{t.priority}</span>
                   {t.deadline && (
                     <span className="text-label-md text-on-surface-variant">
@@ -109,7 +124,8 @@ export default function BrainDump() {
                   </span>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="flex gap-3 justify-center">

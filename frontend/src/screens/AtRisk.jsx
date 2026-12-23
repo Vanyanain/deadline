@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import Markdown from "../components/Markdown";
+import PageHeader from "../components/PageHeader";
 
 const INTENT_COPY = {
   extension: "draft a deadline-extension request",
@@ -71,26 +72,25 @@ export default function AtRisk() {
 
   return (
     <main className="p-unit-lg md:p-margin-desktop pb-24">
-      <header className="flex items-start justify-between mb-gutter max-w-4xl mx-auto animate-fade-in-up">
-        <div>
-          <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
-            Urgent Focus Required
-          </h1>
-          <p className="text-on-surface-variant font-body-md">
-            The agent monitors your plan and acts before deadlines slip.
-          </p>
-        </div>
-        <button
-          onClick={runTick}
-          disabled={busy}
-          className="bg-primary hover:bg-primary/90 text-on-primary-fixed font-bold px-6 py-3 rounded-xl transition-all hover:scale-102 active:scale-95 flex items-center gap-2 disabled:opacity-50"
-        >
-          <span className={`material-symbols-outlined text-xl ${busy ? "animate-spin" : ""}`}>
-            {busy ? "progress_activity" : "bolt"}
-          </span>
-          {busy ? "Scanning…" : "Run agent check"}
-        </button>
-      </header>
+      <div className="max-w-4xl mx-auto">
+        <PageHeader
+          eyebrow="At-risk radar"
+          title="Urgent focus"
+          subtitle="The agent watches your plan and acts before deadlines slip."
+          action={
+            <button
+              onClick={runTick}
+              disabled={busy}
+              className="shrink-0 bg-primary hover:bg-primary/90 text-on-primary-fixed font-bold px-4 py-2.5 rounded-xl transition-all hover:scale-102 active:scale-95 flex items-center gap-2 disabled:opacity-50"
+            >
+              <span className={`material-symbols-outlined text-xl ${busy ? "animate-spin" : ""}`}>
+                {busy ? "progress_activity" : "bolt"}
+              </span>
+              <span className="hidden sm:inline">{busy ? "Scanning…" : "Run check"}</span>
+            </button>
+          }
+        />
+      </div>
 
       {status && (
         <p className="max-w-4xl mx-auto text-on-surface-variant text-body-md mb-unit-md bg-surface-container-low border border-outline-variant/30 rounded-xl px-unit-md py-unit-sm">

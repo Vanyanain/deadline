@@ -1,12 +1,41 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import PageHeader from "../components/PageHeader";
 
 // Local-time YYYY-MM-DD (NOT UTC) so "today" matches the user's actual day.
 function localDate(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
     d.getDate()
   ).padStart(2, "0")}`;
+}
+
+/** Forgiving streak: walk back from today over the check history, spending one
+ *  banked "grace day" per missed day. You bank one grace for every 7 days you've
+ *  ever shown up — so a single slip never wipes the whole streak. */
+function forgivingStreak(checks) {
+  const set = new Set(checks || []);
+  const total = set.size;
+  const banked = Math.floor(total / 7);
+  let remaining = banked;
+  let streak = 0;
+  const d = new Date();
+  let first = true;
+  for (let i = 0; i < 400; i++) {
+    const ds = localDate(d);
+    if (set.has(ds)) {
+      streak++;
+    } else if (first) {
+      // today isn't ticked yet — neutral, don't break or spend a grace
+    } else if (remaining > 0) {
+      remaining--; // spend a banked grace day to bridge the gap
+    } else {
+      break;
+    }
+    first = false;
+    d.setDate(d.getDate() - 1);
+  }
+  return { streak, banked, remaining };
 }
 
 const PRESET_HABITS = [
@@ -111,50 +140,122 @@ export default function Habits() {
   const checkedToday = habits.filter((h) => h.checks?.includes(todayStr)).length;
   const pctToday = habits.length ? checkedToday / habits.length : 0;
 
+  // ---- Levels (XP = all-time completions) + best forgiving streak + trophies ----
+  const totalChecks = habits.reduce((n, h) => n + (h.checks?.length || 0), 0);
+  const level = Math.floor(totalChecks / 7) + 1;
+  const intoLevel = totalChecks % 7;
+  const toNext = 7 - intoLevel;
+  const bestStreak = habits.reduce((m, h) => Math.max(m, forgivingStreak(h.checks).streak), 0);
+
+  const TROPHIES = [
+    { id: "first", label: "First step", icon: "footprint", got: totalChecks >= 1 },
+    { id: "week", label: "7-day streak", icon: "local_fire_department", got: bestStreak >= 7 },
+    { id: "perfect", label: "Perfect day", icon: "stars", got: habits.length > 0 && pctToday === 1 },
+    { id: "lvl5", label: "Level 5", icon: "military_tech", got: level >= 5 },
+    { id: "month", label: "30-day streak", icon: "workspace_premium", got: bestStreak >= 30 },
+  ];
+  const trophiesGot = TROPHIES.filter((t) => t.got).length;
+
   return (
     <main className="p-unit-lg md:p-margin-desktop pb-24">
-      <header className="flex items-start justify-between mb-gutter">
-        <div>
-          <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
-            Goals & Habits
-          </h1>
-          <p className="text-on-surface-variant font-body-md">
-            Track daily habits. Build streaks. The agent learns your patterns.
-          </p>
-        </div>
-        <button
-          onClick={() => setShowCreate((s) => !s)}
-          className="bg-primary text-on-primary-fixed font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:scale-102 active:scale-95 transition-transform"
-        >
-          <span className="material-symbols-outlined text-base">add</span>
-          Add habit
-        </button>
-      </header>
+      <PageHeader
+        eyebrow="Goals & habits"
+        title="Build your streaks"
+        subtitle={`${checkedToday} of ${habits.length || 0} done today · ${bestStreak}-day best streak`}
+        extra={
+          <div className="shrink-0 flex items-center gap-2 rounded-full bg-surface-container-high/70 border border-outline-variant/40 px-3 py-2">
+            <span className="material-symbols-outlined text-xl text-primary">military_tech</span>
+            <span className="text-label-md font-bold text-on-surface">Lv {level}</span>
+          </div>
+        }
+        action={
+          <button
+            onClick={() => (user ? setShowCreate((s) => !s) : promptSignIn())}
+            className="shrink-0 bg-primary text-on-primary-fixed font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:scale-102 active:scale-95 transition-transform"
+          >
+            <span className="material-symbols-outlined text-base">add</span>
+            <span className="hidden sm:inline">Add habit</span>
+          </button>
+        }
+      />
 
       {err && <p className="text-error mb-unit-md text-body-md">{err}</p>}
 
-      {/* Today's progress bar */}
+      {/* Momentum — today's progress, level, and trophies */}
       {habits.length > 0 && (
         <section className="mb-gutter bg-surface-container-low border border-outline-variant/40 rounded-2xl p-unit-lg">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-label-md uppercase tracking-widest text-on-surface-variant font-bold">
-              Today's progress
-            </h3>
-            <span className="text-primary font-bold text-headline-md">
-              {checkedToday}/{habits.length}
-            </span>
+          <div className="grid md:grid-cols-2 gap-unit-lg">
+            {/* Today's progress */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-label-md uppercase tracking-widest text-on-surface-variant font-bold">
+                  Today's progress
+                </h3>
+                <span className="text-primary font-bold text-headline-md">
+                  {checkedToday}/{habits.length}
+                </span>
+              </div>
+              <div className="w-full bg-surface-variant rounded-full h-3 overflow-hidden">
+                <div
+                  className="bg-primary h-3 rounded-full transition-all duration-700"
+                  style={{ width: `${pctToday * 100}%` }}
+                />
+              </div>
+              {pctToday === 1 && (
+                <p className="text-primary font-bold text-body-md mt-2">🎯 Perfect day! All habits done.</p>
+              )}
+            </div>
+
+            {/* Level progress */}
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-label-md uppercase tracking-widest text-on-surface-variant font-bold flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-base text-primary">military_tech</span>
+                  Level {level}
+                </h3>
+                <span className="text-label-md text-on-surface-variant">
+                  {toNext} to level up
+                </span>
+              </div>
+              <div className="w-full bg-surface-variant rounded-full h-3 overflow-hidden">
+                <div
+                  className="bg-tertiary h-3 rounded-full transition-all duration-700"
+                  style={{ width: `${(intoLevel / 7) * 100}%` }}
+                />
+              </div>
+              <p className="text-label-md text-on-surface-variant mt-2">
+                {totalChecks} lifetime completions
+              </p>
+            </div>
           </div>
-          <div className="w-full bg-surface-variant rounded-full h-3 overflow-hidden">
-            <div
-              className="bg-primary h-3 rounded-full transition-all duration-700"
-              style={{ width: `${pctToday * 100}%` }}
-            />
+
+          {/* Trophies */}
+          <div className="mt-unit-lg pt-unit-md border-t border-outline-variant/30">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="text-label-md uppercase tracking-widest text-on-surface-variant font-bold">
+                Trophies
+              </h3>
+              <span className="text-label-md text-on-surface-variant">{trophiesGot}/{TROPHIES.length}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {TROPHIES.map((t) => (
+                <div
+                  key={t.id}
+                  title={t.label}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-label-md transition-colors ${
+                    t.got
+                      ? "bg-primary/10 border-primary/40 text-on-surface"
+                      : "border-outline-variant/30 text-on-surface-variant/50"
+                  }`}
+                >
+                  <span className={`material-symbols-outlined text-base ${t.got ? "text-primary" : ""}`}>
+                    {t.got ? t.icon : "lock"}
+                  </span>
+                  {t.label}
+                </div>
+              ))}
+            </div>
           </div>
-          {pctToday === 1 && (
-            <p className="text-primary font-bold text-body-md mt-2">
-              🎯 Perfect day! All habits done.
-            </p>
-          )}
         </section>
       )}
 
@@ -223,7 +324,7 @@ export default function Habits() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter">
           {habits.map((h) => {
             const checked = h.checks?.includes(todayStr) || false;
-            const streak = h.streak || 0;
+            const { streak, remaining } = forgivingStreak(h.checks);
             const totalDays = h.checks?.length || 0;
             const pct = Math.min(1, streak / 30);
 
@@ -263,8 +364,22 @@ export default function Habits() {
                       <span className="font-bold text-warning-amber">{streak}</span>
                       <span className="text-label-md text-on-surface-variant">day streak</span>
                     </div>
-                    <div className="text-label-md text-on-surface-variant mt-0.5">
-                      {totalDays} total days
+                    {/* Streak shields — banked grace days that forgive a miss */}
+                    <div className="flex items-center gap-1 mt-0.5" title={`${remaining} grace day${remaining === 1 ? "" : "s"} banked — a missed day won't break your streak`}>
+                      {remaining > 0 ? (
+                        <>
+                          {Array.from({ length: Math.min(remaining, 4) }, (_, i) => (
+                            <span key={i} className="material-symbols-outlined text-[13px] text-tertiary">
+                              shield
+                            </span>
+                          ))}
+                          <span className="text-[11px] text-on-surface-variant ml-0.5">
+                            {remaining} skip{remaining === 1 ? "" : "s"} banked
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[11px] text-on-surface-variant/60">{totalDays} total days</span>
+                      )}
                     </div>
                   </div>
                 </div>

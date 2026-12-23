@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import PageHeader from "../components/PageHeader";
 
 const CAT_COLOR = {
-  academic: "#7c7ff0", work: "#6366f1", finance: "#e08a1e",
-  health: "#3aa676", personal: "#e8773a", admin: "#8b8b9c",
+  academic: "#8b8ff2", work: "#7c7ff0", finance: "#e0a94e",
+  health: "#5bbe93", personal: "#ef8f6b", admin: "#9a95c0",
 };
 
 function getWeekDays(offset = 0) {
@@ -244,52 +245,51 @@ export default function Calendar() {
 
   return (
     <main className="p-unit-lg md:p-margin-desktop pb-24">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-gutter animate-fade-in-up">
-        <div>
-          <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
-            {isMonth ? "Monthly Focus" : "Weekly Focus"}
-          </h1>
-          <p className="text-on-surface-variant font-body-md">
-            {isMonth
-              ? month.label
-              : `${days[0].toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${days[6].toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Week / Month toggle */}
-          <div className="flex bg-surface-container-high rounded-xl p-0.5 mr-1">
-            {["week", "month"].map((v) => (
-              <button
-                key={v}
-                onClick={() => setView(v)}
-                className={`px-3 py-1.5 rounded-lg text-label-md font-bold capitalize transition-colors ${
-                  view === v ? "bg-primary text-on-primary-fixed" : "text-on-surface-variant hover:text-on-surface"
-                }`}
-              >
-                {v}
-              </button>
-            ))}
+      <PageHeader
+        eyebrow="Calendar"
+        title={isMonth ? "Monthly focus" : "Weekly focus"}
+        subtitle={
+          isMonth
+            ? month.label
+            : `${days[0].toLocaleDateString(undefined, { month: "short", day: "numeric" })} – ${days[6].toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`
+        }
+        action={
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Week / Month toggle */}
+            <div className="flex bg-surface-container-high rounded-xl p-0.5 mr-1">
+              {["week", "month"].map((v) => (
+                <button
+                  key={v}
+                  onClick={() => setView(v)}
+                  className={`px-3 py-1.5 rounded-lg text-label-md font-bold capitalize transition-colors ${
+                    view === v ? "bg-primary text-on-primary-fixed" : "text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => (isMonth ? setMonthOffset((o) => o - 1) : setWeekOffset((o) => o - 1))}
+              className="w-9 h-9 rounded-xl bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-container-highest transition-colors"
+            >
+              <span className="material-symbols-outlined text-base">chevron_left</span>
+            </button>
+            <button
+              onClick={() => (isMonth ? setMonthOffset(0) : setWeekOffset(0))}
+              className="px-3 py-1.5 rounded-xl bg-surface-container-high text-on-surface text-label-md font-bold hover:bg-surface-container-highest transition-colors"
+            >
+              Today
+            </button>
+            <button
+              onClick={() => (isMonth ? setMonthOffset((o) => o + 1) : setWeekOffset((o) => o + 1))}
+              className="w-9 h-9 rounded-xl bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-container-highest transition-colors"
+            >
+              <span className="material-symbols-outlined text-base">chevron_right</span>
+            </button>
           </div>
-          <button
-            onClick={() => (isMonth ? setMonthOffset((o) => o - 1) : setWeekOffset((o) => o - 1))}
-            className="w-9 h-9 rounded-xl bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-container-highest transition-colors"
-          >
-            <span className="material-symbols-outlined text-base">chevron_left</span>
-          </button>
-          <button
-            onClick={() => (isMonth ? setMonthOffset(0) : setWeekOffset(0))}
-            className="px-3 py-1.5 rounded-xl bg-surface-container-high text-on-surface text-label-md font-bold hover:bg-surface-container-highest transition-colors"
-          >
-            Today
-          </button>
-          <button
-            onClick={() => (isMonth ? setMonthOffset((o) => o + 1) : setWeekOffset((o) => o + 1))}
-            className="w-9 h-9 rounded-xl bg-surface-container-high text-on-surface flex items-center justify-center hover:bg-surface-container-highest transition-colors"
-          >
-            <span className="material-symbols-outlined text-base">chevron_right</span>
-          </button>
-        </div>
-      </header>
+        }
+      />
 
       {/* Week grid */}
       {!isMonth && (

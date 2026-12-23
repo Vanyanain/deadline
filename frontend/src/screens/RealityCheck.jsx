@@ -4,6 +4,7 @@ import { AnimatePresence } from "framer-motion";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import KickstartModal from "../components/KickstartModal";
+import PageHeader from "../components/PageHeader";
 
 const VERDICT = {
   overcommitted: { label: "Overcommitted", icon: "warning", ring: "border-error/40",
@@ -17,8 +18,8 @@ const VERDICT = {
 };
 
 const CAT_COLOR = {
-  academic: "#7c7ff0", work: "#6366f1", finance: "#e08a1e",
-  health: "#3aa676", personal: "#e8773a", admin: "#8b8b9c",
+  academic: "#8b8ff2", work: "#7c7ff0", finance: "#e0a94e",
+  health: "#5bbe93", personal: "#ef8f6b", admin: "#9a95c0",
 };
 
 function TriageCard({ task, bucket, onKickstart, onRemoved }) {
@@ -121,26 +122,23 @@ export default function RealityCheck() {
         )}
       </AnimatePresence>
 
-      <header className="flex items-start justify-between mb-gutter gap-4 animate-fade-in-up">
-        <div>
-          <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight">
-            Reality <span className="text-gradient">Check</span>
-          </h1>
-          <p className="text-on-surface-variant font-body-md">
-            Can you actually finish everything on time? Here's the honest math.
-          </p>
-        </div>
-        <button
-          onClick={run}
-          disabled={loading}
-          className="bg-surface-container-high text-on-surface font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:bg-surface-container-highest transition-colors shrink-0 disabled:opacity-50"
-        >
-          <span className={`material-symbols-outlined text-base ${loading ? "animate-spin" : ""}`}>
-            {loading ? "progress_activity" : "refresh"}
-          </span>
-          Re-run
-        </button>
-      </header>
+      <PageHeader
+        eyebrow="Reality check"
+        title="The honest math"
+        subtitle="Can you actually finish everything on time?"
+        action={
+          <button
+            onClick={run}
+            disabled={loading}
+            className="shrink-0 bg-surface-container-high text-on-surface font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:bg-surface-container-highest transition-colors disabled:opacity-50"
+          >
+            <span className={`material-symbols-outlined text-base ${loading ? "animate-spin" : ""}`}>
+              {loading ? "progress_activity" : "refresh"}
+            </span>
+            <span className="hidden sm:inline">Re-run</span>
+          </button>
+        }
+      />
 
       {loading && !data && (
         <div className="flex items-center justify-center min-h-[40vh]">

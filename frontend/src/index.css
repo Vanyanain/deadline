@@ -157,10 +157,16 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 .cosmos-canvas canvas { display: block; width: 100% !important; height: 100% !important; }
 .cosmos-scrim {
   position: fixed; inset: 0; z-index: -5; pointer-events: none;
-  background: radial-gradient(125% 100% at 28% 32%, rgba(6,6,15,0.28), rgba(6,6,15,0.66) 100%);
+  /* A readable floor everywhere + a soft darker vignette through the centre so
+     text never sits on the galaxy's bright core. */
+  background:
+    radial-gradient(120% 90% at 50% 46%, rgba(6,6,15,0.32), rgba(6,6,15,0) 62%),
+    radial-gradient(125% 100% at 28% 32%, rgba(6,6,15,0.34), rgba(6,6,15,0.70) 100%);
 }
 :root:not(.dark) .cosmos-scrim {
-  background: radial-gradient(125% 100% at 28% 32%, rgba(255,255,255,0.12), rgba(244,242,251,0.34) 100%);
+  background:
+    radial-gradient(120% 90% at 50% 46%, rgba(255,255,255,0.22), rgba(255,255,255,0) 62%),
+    radial-gradient(125% 100% at 28% 32%, rgba(255,255,255,0.16), rgba(244,242,251,0.40) 100%);
 }
 
 /* Let the cosmos show behind the app + frost the panels into glass. */
@@ -198,3 +204,8 @@ body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antial
 }
 .cosmos-on .glass-card { border-color: rgba(255,255,255,0.14) !important; }
 :root:not(.dark).cosmos-on .glass-card { border-color: rgba(255,255,255,0.7) !important; }
+
+/* Headings stay legible even where the galaxy core glows brightest (dark mode). */
+.dark.cosmos-on h1, .dark.cosmos-on h2, .dark.cosmos-on h3 {
+  text-shadow: 0 1px 14px rgba(4, 4, 12, 0.45);
+}

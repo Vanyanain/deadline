@@ -6,14 +6,17 @@ import { useAuth } from "../auth";
 import TiltCard from "../components/TiltCard";
 import KickstartModal from "../components/KickstartModal";
 import UnblockModal from "../components/UnblockModal";
+import PageHeader from "../components/PageHeader";
+import MoodPicker, { getTodayMood } from "../components/MoodPicker";
 
+// Softened, cosmos-friendly category hues (cooler + less clashy over the galaxy).
 const CAT_COLOR = {
-  academic: "#7c7ff0",
-  work: "#6366f1",
-  finance: "#e08a1e",
-  health: "#3aa676",
-  personal: "#e8773a",
-  admin: "#8b8b9c",
+  academic: "#8b8ff2",
+  work: "#7c7ff0",
+  finance: "#e0a94e",
+  health: "#5bbe93",
+  personal: "#ef8f6b",
+  admin: "#9a95c0",
 };
 
 const PRI_LABEL = { 1: "P1", 2: "P2", 3: "P3", 4: "P4", 5: "P5" };
@@ -161,39 +164,36 @@ function EditModal({ task, onClose, onSave }) {
   );
 }
 
-function StatCard({ icon, label, value, tone, delay, onClick, active }) {
-  const tones = {
-    primary: "text-primary bg-primary/10",
-    error: "text-error bg-error/10",
-    amber: "text-warning-amber bg-warning-amber/10",
-    tertiary: "text-tertiary bg-tertiary/10",
-  };
+// Compact, cohesive filter ribbon — still click-to-filter, but reads as one control.
+const RIBBON_TONE = {
+  primary: "text-primary",
+  error: "text-error",
+  amber: "text-warning-amber",
+  tertiary: "text-tertiary",
+};
+function FilterRibbon({ items, filter, onToggle }) {
   return (
-    <div className="animate-fade-in-up h-full" style={{ animationDelay: `${delay}ms` }}>
-      <TiltCard
-        max={10}
-        onClick={onClick}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onClick?.()}
-        className={`bg-surface-container-low border rounded-2xl p-unit-md flex items-center gap-3 h-full cursor-pointer transition-colors ${
-          active
-            ? "border-primary ring-1 ring-primary/40 bg-primary/5"
-            : "border-outline-variant/40 hover:border-primary/40"
-        }`}
-      >
-        <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tones[tone]}`}>
-          <span className="material-symbols-outlined">{icon}</span>
-        </div>
-        <div className="min-w-0">
-          <div className="text-headline-md font-bold text-on-surface leading-none">{value}</div>
-          <div className="text-label-md text-on-surface-variant mt-1 truncate flex items-center gap-1">
-            {label}
-            {active && <span className="material-symbols-outlined text-[14px] text-primary">filter_alt</span>}
-          </div>
-        </div>
-      </TiltCard>
-    </div>
+    <section className="grid grid-cols-2 sm:flex sm:flex-wrap gap-unit-sm mb-gutter">
+      {items.map((s) => {
+        const active = filter === s.key;
+        return (
+          <button
+            key={s.key}
+            onClick={() => onToggle(s.key)}
+            className={`flex items-center gap-2.5 rounded-xl px-unit-md py-unit-sm border transition-colors text-left ${
+              active
+                ? "bg-primary/10 border-primary/50"
+                : "bg-surface-container-low border-outline-variant/30 hover:border-primary/40"
+            }`}
+          >
+            <span className={`material-symbols-outlined text-xl shrink-0 ${RIBBON_TONE[s.tone]}`}>{s.icon}</span>
+            <span className="text-headline-md font-bold text-on-surface leading-none">{s.value}</span>
+            <span className="text-label-md text-on-surface-variant whitespace-nowrap">{s.label}</span>
+            {active && <span className="material-symbols-outlined text-sm text-primary ml-auto sm:ml-1">close</span>}
+          </button>
+        );
+      })}
+    </section>
   );
 }
 
@@ -210,6 +210,8 @@ export default function Today() {
   const [whyLoading, setWhyLoading] = useState(false);
   const [suggest, setSuggest] = useState(null);
   const [filter, setFilter] = useState(null); // null | today | overdue | week | done
+  const [expandedId, setExpandedId] = useState(null); // row whose action strip is open
+  const [mood, setMood] = useState(getTodayMood);
 
   const loadTasks = useCallback(() => {
     api.tasks().then(({ tasks }) => setTasks(tasks || [])).catch(() => setErr("Couldn't load tasks."));
@@ -219,6 +221,13 @@ export default function Today() {
     loadTasks();
     api.suggest().then(setSuggest).catch(() => {});
   }, [loadTasks]);
+
+  // Retune when the command-bar mood changes.
+  useEffect(() => {
+    const h = (e) => setMood(e.detail?.mood ?? getTodayMood());
+    window.addEventListener("mood-change", h);
+    return () => window.removeEventListener("mood-change", h);
+  }, []);
 
   async function toggleDone(t) {
     if (!user) { promptSignIn(); return; }
@@ -300,6 +309,18 @@ export default function Today() {
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const firstName = (user?.name || "").split(" ")[0];
+  const dateStr = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const contextLine =
+    active.length === 0
+      ? "Your plate is clear. Time to plan ahead."
+      : `${active.length} open task${active.length > 1 ? "s" : ""}${overdue > 0 ? ` · ${overdue} overdue` : ""}`;
+
+  const moodNote =
+    mood && mood <= 2
+      ? "Running low today — one small win is enough. Start with just this one."
+      : mood === 5
+      ? "High energy today — a great moment for one deep-work block."
+      : null;
 
   return (
     <main className="p-unit-lg md:p-margin-desktop pb-24">
@@ -321,42 +342,35 @@ export default function Today() {
         )}
       </AnimatePresence>
 
-      <header className="flex items-end justify-between mb-gutter gap-4 animate-fade-in-up">
-        <div>
-          <p className="text-label-md uppercase tracking-widest text-on-surface-variant font-bold mb-1">
-            {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-          </p>
-          <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight">
-            {greeting}
-            {firstName && <>, <span className="text-gradient">{firstName}</span></>}
-          </h1>
-          <p className="text-on-surface-variant font-body-md mt-1">
-            {active.length === 0
-              ? "Your plate is clear. Time to plan ahead."
-              : `You have ${active.length} open task${active.length > 1 ? "s" : ""}${
-                  overdue > 0 ? ` · ${overdue} overdue` : ""
-                }.`}
-          </p>
-        </div>
-        <Link
-          to="/braindump"
-          className="bg-primary text-on-primary-fixed font-bold px-5 py-3 rounded-xl flex items-center gap-2 hover:scale-102 active:scale-95 transition-transform shrink-0 shadow-lg shadow-primary/20"
-        >
-          <span className="material-symbols-outlined text-xl">add</span> New tasks
-        </Link>
-      </header>
+      {/* ① Command bar — greeting + date, mood, one primary action */}
+      <PageHeader
+        eyebrow={dateStr}
+        title={greeting}
+        accent={firstName || null}
+        subtitle={contextLine}
+        extra={<MoodPicker />}
+        action={
+          <Link
+            to="/braindump"
+            className="shrink-0 bg-primary text-on-primary-fixed font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:scale-102 active:scale-95 transition-transform shadow-lg shadow-primary/20"
+          >
+            <span className="material-symbols-outlined text-xl">add</span>
+            <span className="hidden sm:inline">New task</span>
+          </Link>
+        }
+      />
 
-      {/* Stats strip — click to filter the list below */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-unit-md mb-gutter">
-        <StatCard icon="today" label="Due today" value={dueToday} tone="primary" delay={0}
-          active={filter === "today"} onClick={() => toggleFilter("today")} />
-        <StatCard icon="warning" label="Overdue" value={overdue} tone="error" delay={60}
-          active={filter === "overdue"} onClick={() => toggleFilter("overdue")} />
-        <StatCard icon="calendar_month" label="Due this week" value={dueWeek} tone="amber" delay={120}
-          active={filter === "week"} onClick={() => toggleFilter("week")} />
-        <StatCard icon="task_alt" label="Completion" value={`${completionRate}%`} tone="tertiary" delay={180}
-          active={filter === "done"} onClick={() => toggleFilter("done")} />
-      </section>
+      {/* Status ribbon — click to filter */}
+      <FilterRibbon
+        filter={filter}
+        onToggle={toggleFilter}
+        items={[
+          { key: "today", label: "Due today", value: dueToday, icon: "today", tone: "primary" },
+          { key: "overdue", label: "Overdue", value: overdue, icon: "warning", tone: "error" },
+          { key: "week", label: "This week", value: dueWeek, icon: "calendar_month", tone: "amber" },
+          { key: "done", label: "Done", value: `${completionRate}%`, icon: "task_alt", tone: "tertiary" },
+        ]}
+      />
 
       {err && <p className="text-error mb-unit-md">{err}</p>}
 
@@ -386,13 +400,14 @@ export default function Today() {
         </div>
       ))}
 
+      {/* ② Focus stage — the one home for task actions (pinned footer dock) */}
       {hero && (
         <TiltCard
           max={5}
-          className="animate-fade-in bg-gradient-to-br from-primary/15 to-surface-container-low border border-primary/20 rounded-2xl p-unit-lg mb-gutter relative overflow-hidden"
+          className="animate-fade-in bg-gradient-to-br from-primary/15 to-surface-container-low border border-primary/20 rounded-2xl mb-gutter relative overflow-hidden"
         >
           <div className="absolute top-0 right-0 w-72 h-72 bg-primary/10 rounded-full blur-[100px] -mr-24 -mt-24 pointer-events-none animate-pulse-slow" />
-          <div className="relative">
+          <div className="relative p-unit-lg">
             <div className="flex items-start justify-between">
               <span className="text-label-md uppercase tracking-widest text-primary font-bold">
                 Active priority
@@ -406,7 +421,7 @@ export default function Today() {
                   <span className="material-symbols-outlined text-base">check</span>
                 </button>
                 <button
-                  onClick={() => setEditTask(hero)}
+                  onClick={() => (user ? setEditTask(hero) : promptSignIn())}
                   className="w-8 h-8 rounded-full bg-surface-container-high text-on-surface-variant flex items-center justify-center hover:bg-surface-container-highest transition-colors"
                   title="Edit"
                 >
@@ -425,12 +440,6 @@ export default function Today() {
                 <span className="material-symbols-outlined text-base">schedule</span>
                 {fmtDeadline(hero.deadline)}
               </span>
-              {hero.effort_minutes != null && (
-                <span className="flex items-center gap-1">
-                  <span className="material-symbols-outlined text-base">timer</span>~
-                  {hero.effort_minutes} min
-                </span>
-              )}
               <span
                 className="px-2 py-0.5 rounded-md text-xs font-bold capitalize"
                 style={{
@@ -445,33 +454,12 @@ export default function Today() {
               </span>
             </div>
 
-            {/* Action CTAs — the "do it with you" differentiator */}
-            <div className="flex flex-wrap items-center gap-2 mt-5">
-              <button
-                onClick={() => openKickstart(hero)}
-                className="bg-primary text-on-primary-fixed font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:scale-102 active:scale-95 transition-transform shadow-lg shadow-primary/20"
-              >
-                <span className="material-symbols-outlined text-base">bolt</span>
-                Kickstart this
-              </button>
-              <button
-                onClick={() => loadWhy(hero)}
-                disabled={whyLoading}
-                className="px-4 py-2.5 rounded-xl text-primary border border-primary/30 hover:bg-primary/10 font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-base">
-                  {whyLoading ? "progress_activity" : "psychology"}
-                </span>
-                {why ? "Hide" : "Why now?"}
-              </button>
-              <button
-                onClick={() => openUnblock(hero)}
-                className="px-4 py-2.5 rounded-xl text-on-surface-variant border border-outline-variant/50 hover:bg-surface-container-high hover:text-on-surface font-bold flex items-center gap-2 transition-colors"
-              >
-                <span className="material-symbols-outlined text-base">lock_open</span>
-                I'm stuck
-              </button>
-            </div>
+            {moodNote && (
+              <div className="mt-4 flex items-start gap-2 text-on-surface-variant text-body-sm bg-surface-container-low/70 border border-outline-variant/30 rounded-xl px-unit-md py-unit-sm">
+                <span className="material-symbols-outlined text-primary text-base shrink-0 mt-0.5">favorite</span>
+                <span>{moodNote}</span>
+              </div>
+            )}
 
             {why && (
               <div className="mt-3 text-on-surface-variant text-body-md bg-surface-container-low border border-primary/20 rounded-xl p-unit-md flex gap-2 animate-fade-in-up">
@@ -482,12 +470,48 @@ export default function Today() {
               </div>
             )}
           </div>
+
+          {/* Pinned Focus dock — Kickstart / Why / Unblock always live here */}
+          <div className="relative flex flex-wrap items-center gap-2 px-unit-lg py-unit-md border-t border-primary/20 bg-surface-container-low/60 backdrop-blur-sm">
+            <span className="text-[10px] uppercase tracking-widest text-on-surface-variant font-bold mr-1">
+              Focus
+            </span>
+            <button
+              onClick={() => openKickstart(hero)}
+              className="bg-primary text-on-primary-fixed font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 hover:scale-102 active:scale-95 transition-transform shadow-lg shadow-primary/20"
+            >
+              <span className="material-symbols-outlined text-base">bolt</span>
+              Kickstart
+            </button>
+            <button
+              onClick={() => loadWhy(hero)}
+              disabled={whyLoading}
+              className="px-4 py-2.5 rounded-xl text-primary border border-primary/30 hover:bg-primary/10 font-bold flex items-center gap-2 transition-colors disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-base">
+                {whyLoading ? "progress_activity" : "psychology"}
+              </span>
+              {why ? "Hide" : "Why now?"}
+            </button>
+            <button
+              onClick={() => openUnblock(hero)}
+              className="px-4 py-2.5 rounded-xl text-on-surface-variant border border-outline-variant/50 hover:bg-surface-container-high hover:text-on-surface font-bold flex items-center gap-2 transition-colors"
+            >
+              <span className="material-symbols-outlined text-base">lock_open</span>
+              Unblock
+            </button>
+            {hero.effort_minutes != null && (
+              <span className="ml-auto flex items-center gap-1 text-label-md text-on-surface-variant">
+                <span className="material-symbols-outlined text-base">timer</span>~{hero.effort_minutes} min
+              </span>
+            )}
+          </div>
         </TiltCard>
       )}
 
       <div className="flex items-center justify-between mb-unit-md">
         <h3 className="text-label-md uppercase tracking-widest text-on-surface-variant font-bold flex items-center gap-2">
-          {filter ? `${FILTER_LABEL[filter]} · ${rest.length}` : "Prioritized"}
+          {filter ? `${FILTER_LABEL[filter]} · ${rest.length}` : "Up next"}
         </h3>
         {filter && (
           <button
@@ -500,7 +524,9 @@ export default function Today() {
       </div>
       <motion.div layout className="flex flex-col gap-unit-sm">
         <AnimatePresence initial={false}>
-        {rest.map((t) => (
+        {rest.map((t) => {
+          const open = expandedId === t.id;
+          return (
           <motion.article
             key={t.id}
             layout
@@ -509,64 +535,79 @@ export default function Today() {
             exit={{ opacity: 0, x: -24, transition: { duration: 0.18 } }}
             transition={{ type: "spring", stiffness: 420, damping: 36 }}
             whileHover={{ y: -3 }}
-            className="bg-surface-container-low border border-outline-variant/30 border-l-[3px] rounded-xl px-unit-md py-unit-md flex items-center justify-between group"
+            className="bg-surface-container-low border border-outline-variant/30 border-l-[3px] rounded-xl px-unit-md py-unit-md flex flex-col"
             style={{ borderLeftColor: CAT_COLOR[t.category] || "#c0c1ff" }}
           >
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <button
-                onClick={() => toggleDone(t)}
-                className="shrink-0 w-5 h-5 rounded border-2 border-outline-variant/50 flex items-center justify-center hover:border-primary transition-colors"
-              >
-                {t.status === "done" && (
-                  <span className="material-symbols-outlined text-sm text-primary">check</span>
-                )}
-              </button>
-              <div className="min-w-0">
-                <div className="font-medium text-on-surface truncate">{t.title}</div>
-                <div className="text-label-md text-on-surface-variant mt-0.5 capitalize">
-                  {t.category} · ~{t.effort_minutes ?? "?"} min
-                  {t.notes && <span className="ml-2 opacity-50 truncate"> · {t.notes}</span>}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <button
+                  onClick={() => toggleDone(t)}
+                  className="shrink-0 w-5 h-5 rounded border-2 border-outline-variant/50 flex items-center justify-center hover:border-primary transition-colors"
+                >
+                  {t.status === "done" && (
+                    <span className="material-symbols-outlined text-sm text-primary">check</span>
+                  )}
+                </button>
+                <div className="min-w-0">
+                  <div className="font-medium text-on-surface truncate">{t.title}</div>
+                  <div className="text-label-md text-on-surface-variant mt-0.5 capitalize">
+                    {t.category} · ~{t.effort_minutes ?? "?"} min
+                    {t.notes && <span className="ml-2 opacity-50 truncate"> · {t.notes}</span>}
+                  </div>
                 </div>
               </div>
+              <div className="flex items-center gap-2 shrink-0 ml-3">
+                <span className={`text-label-md whitespace-nowrap ${deadlineClass(t.deadline)}`}>
+                  {fmtDeadline(t.deadline)}
+                </span>
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${PRI_COLOR[t.priority] || PRI_COLOR[3]}`}>
+                  {PRI_LABEL[t.priority] || "P3"}
+                </span>
+                <button
+                  onClick={() => setExpandedId(open ? null : t.id)}
+                  aria-label={open ? "Hide actions" : "Show actions"}
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high hover:text-primary transition-all ${
+                    open ? "bg-surface-container-high text-primary" : ""
+                  }`}
+                >
+                  <span className={`material-symbols-outlined text-lg transition-transform ${open ? "rotate-90" : ""}`}>
+                    chevron_right
+                  </span>
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0 ml-3">
-              <span className={`text-label-md whitespace-nowrap ${deadlineClass(t.deadline)}`}>
-                {fmtDeadline(t.deadline)}
-              </span>
-              <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${PRI_COLOR[t.priority] || PRI_COLOR[3]}`}>
-                {PRI_LABEL[t.priority] || "P3"}
-              </span>
-              <button
-                onClick={() => openKickstart(t)}
-                className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center text-primary hover:bg-primary/10 transition-all"
-                title="Kickstart — draft this for me"
-              >
-                <span className="material-symbols-outlined text-sm">bolt</span>
-              </button>
-              <button
-                onClick={() => openUnblock(t)}
-                className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-all"
-                title="I'm stuck — unblock me"
-              >
-                <span className="material-symbols-outlined text-sm">lock_open</span>
-              </button>
-              <button
-                onClick={() => setEditTask(t)}
-                className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-all"
-                title="Edit"
-              >
-                <span className="material-symbols-outlined text-sm">edit</span>
-              </button>
-              <button
-                onClick={() => deleteTask(t.id)}
-                className="opacity-0 group-hover:opacity-100 w-7 h-7 rounded-lg flex items-center justify-center text-error/70 hover:bg-error/10 transition-all"
-                title="Delete"
-              >
-                <span className="material-symbols-outlined text-sm">delete</span>
-              </button>
-            </div>
+
+            {open && (
+              <div className="mt-unit-sm pt-unit-sm border-t border-outline-variant/20 flex flex-wrap gap-2 animate-fade-in">
+                <button
+                  onClick={() => openKickstart(t)}
+                  className="flex items-center gap-1.5 text-label-md font-bold px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-sm">bolt</span> Kickstart
+                </button>
+                <button
+                  onClick={() => openUnblock(t)}
+                  className="flex items-center gap-1.5 text-label-md font-bold px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors"
+                >
+                  <span className="material-symbols-outlined text-sm">lock_open</span> I'm stuck
+                </button>
+                <button
+                  onClick={() => (user ? setEditTask(t) : promptSignIn())}
+                  className="flex items-center gap-1.5 text-label-md font-bold px-3 py-1.5 rounded-lg bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors"
+                >
+                  <span className="material-symbols-outlined text-sm">edit</span> Edit
+                </button>
+                <button
+                  onClick={() => deleteTask(t.id)}
+                  className="flex items-center gap-1.5 text-label-md font-bold px-3 py-1.5 rounded-lg bg-error/10 text-error hover:bg-error/20 transition-colors ml-auto"
+                >
+                  <span className="material-symbols-outlined text-sm">delete</span> Delete
+                </button>
+              </div>
+            )}
           </motion.article>
-        ))}
+          );
+        })}
         </AnimatePresence>
 
         {(filter ? rest.length === 0 : sorted.length === 0) && !err && (

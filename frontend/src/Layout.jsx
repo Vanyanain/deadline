@@ -12,6 +12,7 @@ const NAV = [
   { to: "/at-risk", icon: "warning", label: "At-Risk" },
   { to: "/calendar", icon: "calendar_month", label: "Calendar" },
   { to: "/habits", icon: "target", label: "Habits" },
+  { to: "/review", icon: "insights", label: "Weekly Review" },
   { to: "/coach", icon: "smart_toy", label: "AI Coach" },
 ];
 
@@ -23,6 +24,7 @@ const MOBILE_NAV = [
   { to: "/at-risk", icon: "warning", label: "At-Risk" },
   { to: "/calendar", icon: "calendar_month", label: "Calendar" },
   { to: "/habits", icon: "target", label: "Habits" },
+  { to: "/review", icon: "insights", label: "Review" },
   { to: "/coach", icon: "smart_toy", label: "Coach" },
   { to: "/profile", icon: "account_circle", label: "Profile" },
 ];

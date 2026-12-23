@@ -10,6 +10,7 @@ import RealityCheck from "./screens/RealityCheck";
 import AtRisk from "./screens/AtRisk";
 import Calendar from "./screens/Calendar";
 import Habits from "./screens/Habits";
+import WeeklyReview from "./screens/WeeklyReview";
 import AICoach from "./screens/AICoach";
 import Profile from "./screens/Profile";
 
@@ -51,6 +52,7 @@ export default function App() {
             <Route path="at-risk" element={<AtRisk />} />
             <Route path="calendar" element={<Calendar />} />
             <Route path="habits" element={<Habits />} />
+            <Route path="review" element={<WeeklyReview />} />
             <Route path="coach" element={<AICoach />} />
             <Route path="profile" element={<Profile />} />
           </Route>
